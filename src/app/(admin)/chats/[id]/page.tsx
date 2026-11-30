@@ -3,20 +3,70 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { PersonLink, personLabel } from "@/components/people";
-import { Badge, ErrorBox, PageHeader, Skeleton } from "@/components/ui";
-import { fmtMs } from "@/lib/api";
-import type { ChatDetail } from "@/lib/chatTypes";
-import { useApi } from "@/lib/query";
+import { Badge, ErrorBox, PageHeader, Skeleton, btnGhost, btnPrimary, input } from "@/components/ui";
+import { api, fmtMs } from "@/lib/api";
+import type { ChatDetail, ReviewEntry } from "@/lib/chatTypes";
+import { invalidate, useApi } from "@/lib/query";
 
 const loading = <div className="space-y-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64" /></div>;
+
+/** Marks the chat as reviewed. Saving a mark does not reload the chat, so it adds no extra view. */
+function ReviewPanel({ path, initial, lastMessageAt }: { path: string; initial: ReviewEntry[]; lastMessageAt: number }) {
+  const [saved, setSaved] = useState<ReviewEntry[] | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reviews = saved ?? initial;
+  const latest = reviews[0];
+  const reviewed = latest?.action === "reviewed";
+  const unseen = reviewed && lastMessageAt > latest.seenUpTo;
+
+  async function mark(action: ReviewEntry["action"]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ reviews: ReviewEntry[] }>(path, { method: "POST", body: JSON.stringify({ action, note, seenUpTo: lastMessageAt }) });
+      setSaved(r.reviews);
+      setNote("");
+      invalidate("/api/admin/chats?");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-surface p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Review</h2>
+        {!reviewed ? <Badge>Not reviewed</Badge> : unseen ? <Badge tone="warn">New messages since review</Badge> : <Badge tone="success">Reviewed</Badge>}
+        {latest && <span className="text-xs text-muted">{latest.action} by {latest.adminEmail} · {fmtMs(latest.at)}</span>}
+      </div>
+      <textarea className={input} rows={2} maxLength={1000} aria-label="Review note" placeholder="Optional note: what you checked or found" value={note} onChange={(e) => setNote(e.target.value)} />
+      {error && <ErrorBox message={error} />}
+      <div className="flex flex-wrap gap-2">
+        <button className={btnPrimary} disabled={busy} onClick={() => mark("reviewed")}>{busy ? "Saving…" : "Mark as reviewed"}</button>
+        {reviewed && <button className={btnGhost} disabled={busy} onClick={() => mark("reopened")}>Mark as not reviewed</button>}
+      </div>
+      {reviews.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-muted">Review history ({reviews.length})</summary>
+          <ul className="mt-2 space-y-1">{reviews.map((r) => <li key={r.id}>{fmtMs(r.at)} · {r.adminEmail} · {r.action}{r.note ? ` · ${r.note}` : ""}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
 
 function Chat() {
   const { id } = useParams<{ id: string }>();
   const direct = useSearchParams().get("kind") === "direct";
   // ttl 0: every visit asks the server again, so every opening is recorded.
-  const { data: c, error, reload } = useApi<ChatDetail>(`/api/admin/chats/${id}${direct ? "?kind=direct" : ""}`, 0);
+  const path = `/api/admin/chats/${id}${direct ? "?kind=direct" : ""}`;
+  const { data: c, error, reload } = useApi<ChatDetail>(path, 0);
   if (error) return <ErrorBox message={`Failed to load chat: ${error}`} onRetry={reload} />;
   if (!c) return loading;
   const [first] = c.participants;
@@ -49,6 +99,7 @@ function Chat() {
           );
         })}
       </ul>
+      <ReviewPanel key={path} path={path} initial={c.reviews} lastMessageAt={c.messages.at(-1)?.at ?? 0} />
       <details className="rounded-xl border border-border bg-surface p-3 text-sm">
         <summary className="cursor-pointer text-muted">Opening history ({c.views.length})</summary>
         <ul className="mt-2 space-y-1">{c.views.map((v) => <li key={v.id}>{v.adminEmail} · {fmtMs(v.at)}</li>)}</ul>
