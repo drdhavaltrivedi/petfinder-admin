@@ -78,6 +78,7 @@ export default function UserDetailPage() {
       </Section>
 
       <Section title="Chats" count={u.chats.length}>
+        <p className="mb-2 text-sm"><Link href={`/chats?user=${u.uid}`} className="text-accent underline">All chats, including person-to-person</Link></p>
         {u.chats.length === 0 ? <None /> : (
           <List>{u.chats.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-3">

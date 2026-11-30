@@ -2,35 +2,35 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { PersonLink } from "@/components/people";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { PersonLink, personLabel } from "@/components/people";
 import { Badge, ErrorBox, PageHeader, Skeleton } from "@/components/ui";
 import { fmtMs } from "@/lib/api";
-import type { Person } from "@/lib/insightTypes";
+import type { ChatDetail } from "@/lib/chatTypes";
 import { useApi } from "@/lib/query";
 
-interface Chat {
-  id: string; createdAt: number | null; updatedAt: number | null; truncated: boolean;
-  pet: { id: string; name: string; category: string } | null; participants: Person[];
-  messages: { id: string; at: number | null; type: string; text: string; image: string; read: boolean; sender: Person }[];
-}
+const loading = <div className="space-y-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64" /></div>;
 
-export default function ChatPage() {
+function Chat() {
   const { id } = useParams<{ id: string }>();
-  const { data: c, error, reload } = useApi<Chat>(`/api/admin/chats/${id}`);
+  const direct = useSearchParams().get("kind") === "direct";
+  // ttl 0: every visit asks the server again, so every opening is recorded.
+  const { data: c, error, reload } = useApi<ChatDetail>(`/api/admin/chats/${id}${direct ? "?kind=direct" : ""}`, 0);
   if (error) return <ErrorBox message={`Failed to load chat: ${error}`} onRetry={reload} />;
-  if (!c) return <div className="space-y-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64" /></div>;
+  if (!c) return loading;
   const [first] = c.participants;
   return (
     <div className="space-y-5">
       <Link href="#" onClick={(e) => { e.preventDefault(); history.back(); }} className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft className="h-4 w-4" />Back</Link>
       <PageHeader
-        title="Chat"
+        title={c.kind === "direct" ? "Person-to-person chat" : "Chat"}
         sub={<>{c.participants.map((p, i) => <span key={p.uid}>{i > 0 && " ↔ "}<PersonLink p={p} /></span>)}{c.pet && <> · about <Link className="underline" href={`/pets/${c.pet.id}`}>{c.pet.name || "a pet"}</Link></>}</>}
-        actions={<><Badge>{c.messages.length}{c.truncated ? "+" : ""} messages</Badge><span className="text-xs text-muted">Started {fmtMs(c.createdAt)}</span></>}
+        actions={<>{c.blocked && <Badge tone="danger">Blocked</Badge>}<Badge>{c.messages.length}{c.truncated ? "+" : ""} messages</Badge><span className="text-xs text-muted">Started {fmtMs(c.createdAt)}</span></>}
       />
-      <p className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs">Private conversation. Opening it is recorded in the server log with your admin ID. Only open chats when you need to (a report, a safety concern).</p>
-      {c.truncated && <p className="text-xs text-muted">Showing the first 500 messages.</p>}
+      <p className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs">Private conversation, read-only. Every opening is recorded with your admin account and the time. Use it for reports, safety checks and audits.</p>
+      {c.note && <p className="rounded-lg border border-border bg-surface p-3 text-sm"><span className="text-muted">Note sent with the connection request: </span>{c.note}</p>}
+      {c.truncated && <p className="text-xs text-muted">Showing the newest 1,000 messages.</p>}
       <ul className="space-y-2">
         {c.messages.length === 0 && <li className="text-sm text-muted">No messages.</li>}
         {c.messages.map((m) => {
@@ -38,7 +38,7 @@ export default function ChatPage() {
           return (
             <li key={m.id} className={`flex ${mine ? "justify-start" : "justify-end"}`}>
               <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-surface-2" : "bg-accent/15"}`}>
-                <div className="mb-0.5 text-xs text-muted">{m.sender.name || m.sender.email || m.sender.uid} · {fmtMs(m.at)}</div>
+                <div className="mb-0.5 text-xs text-muted">{personLabel(m.sender)} · {fmtMs(m.at)}</div>
                 {m.type === "Image" && m.image && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={m.image} alt="" className="mb-1 max-h-60 rounded-lg" />
@@ -49,6 +49,14 @@ export default function ChatPage() {
           );
         })}
       </ul>
+      <details className="rounded-xl border border-border bg-surface p-3 text-sm">
+        <summary className="cursor-pointer text-muted">Opening history ({c.views.length})</summary>
+        <ul className="mt-2 space-y-1">{c.views.map((v) => <li key={v.id}>{v.adminEmail} · {fmtMs(v.at)}</li>)}</ul>
+      </details>
     </div>
   );
+}
+
+export default function ChatPage() {
+  return <Suspense fallback={loading}><Chat /></Suspense>;
 }

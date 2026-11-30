@@ -81,6 +81,10 @@ function Row({ item, onDone }: { item: Item; onDone: () => void }) {
 
       {error && <ErrorBox message={error} />}
 
+      {item.author && item.reports.length + item.olderReporters.length > 0 && (
+        <Link href={`/chats?user=${item.author.uid}`} className="inline-block text-sm text-accent underline">View this person&apos;s chats</Link>
+      )}
+
       {item.exists && (
         <div className="flex flex-wrap gap-2">
           {item.path && (item.hidden
