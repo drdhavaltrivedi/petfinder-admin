@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, Lightbulb, Link2, Menu, MessageSquare, Moon, Newspaper, PawPrint, ShieldAlert, UserX, Smartphone, Sun, Users, LogOut, X } from "lucide-react";
+import { LayoutDashboard, Lightbulb, Link2, Menu, MessageSquare, Moon, Newspaper, PawPrint, ShieldAlert, UserX, LifeBuoy, Smartphone, Sun, Users, LogOut, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ const NAV = [
   { href: "/chats", label: "Chats", icon: MessageSquare },
   { href: "/moderation", label: "Moderation", icon: ShieldAlert },
   { href: "/reviews", label: "Review queue", icon: UserX },
+  { href: "/support", label: "Support", icon: LifeBuoy },
   { href: "/app-updates", label: "App updates", icon: Smartphone },
 ];
 
