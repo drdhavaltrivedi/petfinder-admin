@@ -88,12 +88,34 @@ function Chat() {
           return (
             <li key={m.id} className={`flex ${mine ? "justify-start" : "justify-end"}`}>
               <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-surface-2" : "bg-accent/15"}`}>
-                <div className="mb-0.5 text-xs text-muted">{personLabel(m.sender)} · {fmtMs(m.at)}</div>
+                <div className="mb-0.5 text-xs text-muted">
+                  {personLabel(m.sender)} · {fmtMs(m.at)}
+                  {m.editedAt && !m.deleted && <span className="ml-1 rounded bg-warn/15 px-1 text-warn">Edited {fmtMs(m.editedAt)}</span>}
+                  {m.deleted && <span className="ml-1 rounded bg-danger/15 px-1 text-danger">Deleted by sender {fmtMs(m.deletedAt)}</span>}
+                </div>
                 {m.type === "Image" && m.image && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={m.image} alt="" className="mb-1 max-h-60 rounded-lg" />
                 )}
                 {m.text && <div className="whitespace-pre-wrap break-words">{m.text}</div>}
+                {m.deleted && m.history.length === 0 && (
+                  <div className="text-xs italic text-muted">The original is no longer kept (older than 30 days, or deleted before this was tracked).</div>
+                )}
+                {m.history.length > 0 && (
+                  <div className="mt-1 space-y-1 border-t border-border pt-1 text-xs">
+                    <div className="text-muted">Only admins see this. Kept 30 days.</div>
+                    {m.history.map((h, i) => (
+                      <div key={i}>
+                        <span className="text-muted">{h.kind === "deleted" ? "Before delete" : "Before edit"} ({fmtMs(h.at)}): </span>
+                        {h.image && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={h.image} alt="Deleted photo" className="my-1 max-h-40 rounded-lg opacity-80" />
+                        )}
+                        {h.text && <span className="whitespace-pre-wrap break-words line-through decoration-muted/60">{h.text}</span>}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </li>
           );

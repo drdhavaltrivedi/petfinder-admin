@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb, HttpError } from "./admin";
 import { ms, people, petNames, refId, who } from "./serialize";
-import type { ChatDetail, ChatKind, ChatList, ChatRow, ChatView, Flag, KindFilter, Metrics, Review, ReviewEntry, ViewLogEntry } from "../chatTypes";
+import type { ChatDetail, ChatKind, ChatList, ChatRow, ChatView, Flag, KindFilter, MessageHistoryEntry, Metrics, Review, ReviewEntry, ViewLogEntry } from "../chatTypes";
 
 const SOURCE = {
   pet: { chats: "Chats", messages: "Messages", time: "timestamp" },
@@ -314,14 +314,31 @@ export async function openChat(kind: ChatKind, id: string, admin: { uid: string;
 
   const petRef = chat.get("pet_ref") as FirebaseFirestore.DocumentReference | undefined;
   const requestRef = chat.get("request_ref") as FirebaseFirestore.DocumentReference | undefined;
-  const [msgs, pet, request, views, reviews] = await Promise.all([
+  const [msgs, pet, request, views, reviews, history] = await Promise.all([
     chat.ref.collection(source.messages).orderBy(source.time, "desc").limit(MAX_MESSAGES + 1).get(),
     petRef ? petRef.get().catch(() => null) : null,
     requestRef ? requestRef.get().catch(() => null) : null,
     db.collection(LOG).where("chat_path", "==", chat.ref.path).get(),
     reviewHistory(chat.ref.path),
+    // Originals of edited and deleted messages (kept 30 days by a function).
+    kind === "pet"
+      ? db.collection("_pf_message_history").where("chat_id", "==", id).get().catch(() => null)
+      : null,
   ]);
   const newest = msgs.docs.slice(0, MAX_MESSAGES).reverse();
+  const versions = new Map<string, MessageHistoryEntry[]>();
+  for (const h of history?.docs ?? []) {
+    const list = versions.get(h.get("message_id")) ?? [];
+    list.push({
+      kind: h.get("kind") === "deleted" ? "deleted" : "edited",
+      at: ms(h.get("at")),
+      text: String(h.get("text") ?? ""),
+      image: String(h.get("image_url") ?? ""),
+      newText: String(h.get("new_text") ?? ""),
+    });
+    versions.set(h.get("message_id"), list);
+  }
+  for (const list of versions.values()) list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
   const P = await people([...participants, ...newest.map((m) => refId(m.get("sender_ref")))]);
 
   return {
@@ -341,6 +358,10 @@ export async function openChat(kind: ChatKind, id: string, admin: { uid: string;
       text: String(m.get("text") ?? ""),
       image: String(m.get("image_url") ?? ""),
       sender: who(P, refId(m.get("sender_ref"))),
+      deleted: m.get("deleted") === true,
+      deletedAt: ms(m.get("deleted_at")),
+      editedAt: ms(m.get("edited_at")),
+      history: versions.get(m.id) ?? [],
     })),
     views: views.docs.map(toView).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 50),
     reviews,

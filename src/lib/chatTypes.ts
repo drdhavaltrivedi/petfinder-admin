@@ -73,7 +73,7 @@ export interface ChatView { id: string; adminEmail: string; at: number | null }
 export interface ReviewEntry { id: string; adminEmail: string; at: number | null; action: "reviewed" | "reopened"; note: string; seenUpTo: number }
 
 export interface ChatDetail extends ChatBase {
-  messages: { id: string; at: number | null; type: string; text: string; image: string; sender: Person }[];
+  messages: ChatMessageView[];
   truncated: boolean;
   /** Direct chats: the note sent with the connection request. */
   note: string;
@@ -81,6 +81,23 @@ export interface ChatDetail extends ChatBase {
   views: ChatView[];
   /** Review marks, newest first. */
   reviews: ReviewEntry[];
+}
+
+/** An earlier version of a message, kept 30 days after an edit or delete (pet chats). */
+export interface MessageHistoryEntry { kind: "edited" | "deleted"; at: number | null; text: string; image: string; newText: string }
+
+export interface ChatMessageView {
+  id: string;
+  at: number | null;
+  type: string;
+  text: string;
+  image: string;
+  sender: Person;
+  /** The sender deleted it in the app (the original, if still kept, is in history). */
+  deleted: boolean;
+  deletedAt: number | null;
+  editedAt: number | null;
+  history: MessageHistoryEntry[];
 }
 
 export interface ViewLogEntry extends ChatView {
