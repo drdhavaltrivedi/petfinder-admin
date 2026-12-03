@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { appLink, loadPublicPet, STORE } from "@/lib/server/publicPet";
 import { ShareActions, ViewBeacon } from "./actions";
+import { PhotoCarousel } from "./photos";
 
 export async function generateMetadata({ params }: PageProps<"/p/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -36,12 +37,7 @@ async function PetCard({ params }: Pick<PageProps<"/p/[id]">, "params">) {
     <section className="pf-card">
       <ViewBeacon petId={pet.id} />
       {pet.photos.length > 0 && (
-        <div className="pf-photos">
-          {pet.photos.map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={src} src={src} alt={i === 0 ? `Photo of ${pet.name}` : ""} loading={i === 0 ? "eager" : "lazy"} />
-          ))}
-        </div>
+        <PhotoCarousel photos={pet.photos} name={pet.name} />
       )}
       <div className="pf-body">
         <h1>Meet {pet.name}</h1>
@@ -75,8 +71,23 @@ const CSS = `
 .pf-dot{width:12px;height:12px;border-radius:50%;background:#867AED;display:inline-block}
 .pf-card{width:100%;max-width:440px;background:#fff;border:1px solid #E6E3FA;border-radius:24px;overflow:hidden;box-shadow:0 8px 30px rgba(60,40,160,.08)}
 .pf-empty{padding:24px}
-.pf-photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;aspect-ratio:1/1;background:#EEEBFD}
-.pf-photos img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
+.pf-gallery{position:relative}
+.pf-photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;aspect-ratio:1/1;background:#EEEBFD;scrollbar-width:none;overscroll-behavior-x:contain;outline:none}
+.pf-photos::-webkit-scrollbar{display:none}
+.pf-photos:focus-visible{box-shadow:inset 0 0 0 3px #867AED}
+.pf-photos img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;scroll-snap-stop:always;user-select:none}
+.pf-count{position:absolute;top:12px;right:12px;background:rgba(20,16,40,.6);color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.pf-arrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#1E1B3A;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;padding-bottom:3px}
+.pf-arrow:disabled{opacity:0;pointer-events:none}
+.pf-prev{left:12px}.pf-next{right:12px}
+@media (hover:none){.pf-arrow{display:none}}
+.pf-dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:6px}
+.pf-dots button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgba(255,255,255,.6);cursor:pointer;transition:width .2s,background .2s}
+.pf-dots button.on{width:20px;background:#fff}
+.pf-swipe{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);background:rgba(20,16,40,.6);color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;animation:pf-nudge 1.6s ease-in-out 2}
+@media (hover:hover){.pf-swipe{display:none}}
+@keyframes pf-nudge{50%{transform:translateX(calc(-50% - 8px))}}
+@media (prefers-reduced-motion:reduce){.pf-swipe{animation:none}}
 .pf-body{padding:20px;display:flex;flex-direction:column;gap:12px}
 .pf-card h1{font-size:26px;line-height:1.2;margin:0;font-weight:700}
 .pf-card p{margin:0;line-height:1.5;color:#4A4766}
