@@ -321,9 +321,7 @@ export async function openChat(kind: ChatKind, id: string, admin: { uid: string;
     db.collection(LOG).where("chat_path", "==", chat.ref.path).get(),
     reviewHistory(chat.ref.path),
     // Originals of edited and deleted messages (kept 30 days by a function).
-    kind === "pet"
-      ? db.collection("_pf_message_history").where("chat_id", "==", id).get().catch(() => null)
-      : null,
+    db.collection("_pf_message_history").where("chat_id", "==", id).where("chat_kind", "==", kind).get().catch(() => null),
   ]);
   const newest = msgs.docs.slice(0, MAX_MESSAGES).reverse();
   const versions = new Map<string, MessageHistoryEntry[]>();

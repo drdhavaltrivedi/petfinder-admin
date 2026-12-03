@@ -83,7 +83,7 @@ export interface ChatDetail extends ChatBase {
   reviews: ReviewEntry[];
 }
 
-/** An earlier version of a message, kept 30 days after an edit or delete (pet chats). */
+/** An earlier version of a message, kept 30 days after an edit or delete. */
 export interface MessageHistoryEntry { kind: "edited" | "deleted"; at: number | null; text: string; image: string; newText: string }
 
 export interface ChatMessageView {
